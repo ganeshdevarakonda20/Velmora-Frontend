@@ -13,23 +13,12 @@ import {
   FiHome, 
   FiPackage, 
   FiCheck,
-  FiSmartphone,
-  FiGlobe
 } from 'react-icons/fi'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
-import { checkoutOrder } from '../api/orderApi'
+import { checkoutOrder, createRazorpayOrder, verifyRazorpayPayment } from '../api/orderApi'
 import { getAddressesByUserId } from '../api/authApi'
 import './CheckoutPage.css'
-
-const POPULAR_BANKS = [
-  { id: 'HDFC', name: 'HDFC Bank', logoText: 'HDFC' },
-  { id: 'ICICI', name: 'ICICI Bank', logoText: 'ICICI' },
-  { id: 'SBI', name: 'State Bank of India', logoText: 'SBI' },
-  { id: 'AXIS', name: 'Axis Bank', logoText: 'AXIS' },
-  { id: 'KOTAK', name: 'Kotak Mahindra', logoText: 'KOTAK' },
-  { id: 'PNB', name: 'Punjab National Bank', logoText: 'PNB' }
-]
 
 function CheckoutPage() {
   const { cartItems, cartTotal, fetchCart } = useCart()
@@ -46,24 +35,8 @@ function CheckoutPage() {
     state: '',
     pincode: '',
     landmark: '',
-    paymentMethod: 'UPI' // UPI, CARD, NETBANKING, COD
+    paymentMethod: 'RAZORPAY' // RAZORPAY, COD
   })
-
-  // UPI Specific State
-  const [upiMethod, setUpiMethod] = useState('GPay') // GPay, PhonePe, Paytm, OtherUPI, QR
-  const [upiId, setUpiId] = useState('')
-  const [upiVerified, setUpiVerified] = useState(false)
-
-  // Card Specific State
-  const [cardType, setCardType] = useState('DEBIT') // DEBIT, CREDIT
-  const [cardNumber, setCardNumber] = useState('')
-  const [cardHolder, setCardHolder] = useState(user?.name || '')
-  const [cardExpiry, setCardExpiry] = useState('')
-  const [cardCvv, setCardCvv] = useState('')
-
-  // Net Banking State
-  const [selectedBank, setSelectedBank] = useState('HDFC')
-  const [bankUserId, setBankUserId] = useState('')
 
   const [loading, setLoading] = useState(false)
   const [orderComplete, setOrderComplete] = useState(false)
@@ -136,10 +109,6 @@ function CheckoutPage() {
       pincode: prev.pincode || fallbackParsed.pincode || ''
     }))
 
-    if (!cardHolder && user.name) {
-      setCardHolder(user.name)
-    }
-
     if (user.userId) {
       getAddressesByUserId(user.userId)
         .then(res => {
@@ -159,28 +128,11 @@ function CheckoutPage() {
         })
         .catch(err => console.warn('Could not fetch from addresses table:', err.message))
     }
-  }, [user, cardHolder])
+  }, [user])
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }))
     setError('')
-  }
-
-  // Card number input formatter (formats into groups of 4 digits)
-  const handleCardNumberChange = (e) => {
-    const raw = e.target.value.replace(/\D/g, '').substring(0, 16)
-    const formatted = raw.match(/.{1,4}/g)?.join(' ') || raw
-    setCardNumber(formatted)
-  }
-
-  // Card Expiry formatter (MM/YY)
-  const handleExpiryChange = (e) => {
-    const raw = e.target.value.replace(/\D/g, '').substring(0, 4)
-    if (raw.length >= 3) {
-      setCardExpiry(`${raw.substring(0, 2)}/${raw.substring(2, 4)}`)
-    } else {
-      setCardExpiry(raw)
-    }
   }
 
   const handlePlaceOrder = async (e) => {
@@ -200,57 +152,88 @@ function CheckoutPage() {
       return
     }
 
-    // Validate payment method specifics
-    if (formData.paymentMethod === 'UPI') {
-      if (upiMethod === 'OtherUPI' && !upiId.trim()) {
-        setError('Please enter a valid UPI ID (e.g. yourname@okhdfcbank).')
-        setLoading(false)
-        return
-      }
-    } else if (formData.paymentMethod === 'CARD') {
-      const cleanNumber = cardNumber.replace(/\s/g, '')
-      if (cleanNumber.length < 15) {
-        setError('Please enter a complete 16-digit debit or credit card number.')
-        setLoading(false)
-        return
-      }
-      if (!cardExpiry || cardExpiry.length < 5) {
-        setError('Please enter a valid expiry date (MM/YY).')
-        setLoading(false)
-        return
-      }
-      if (!cardCvv || cardCvv.length < 3) {
-        setError('Please enter a valid 3-digit CVV.')
-        setLoading(false)
-        return
-      }
-    } else if (formData.paymentMethod === 'NETBANKING') {
-      if (!selectedBank) {
-        setError('Please select your preferred banking partner.')
-        setLoading(false)
-        return
-      }
-    }
-
     // Format strictly as: Street (+ Landmark), City - Pincode, State (without username or phone)
     const streetPart = `${formData.address.trim()}${formData.landmark ? ', ' + formData.landmark.trim() : ''}`
     const fullShippingAddress = `${streetPart}, ${formData.city.trim()} - ${formData.pincode.trim()}, ${formData.state.trim()}`
 
-    // Construct enriched payment description
-    let paymentDetail = formData.paymentMethod
-    if (formData.paymentMethod === 'UPI') {
-      paymentDetail = `UPI (${upiMethod}${upiId ? ': ' + upiId : ''})`
-    } else if (formData.paymentMethod === 'CARD') {
-      paymentDetail = `${cardType} Card (Ending in ${cardNumber.slice(-4)})`
-    } else if (formData.paymentMethod === 'NETBANKING') {
-      paymentDetail = `Net Banking (${selectedBank})`
-    } else {
-      paymentDetail = 'Cash on Delivery (COD)'
+    if (formData.paymentMethod === 'RAZORPAY') {
+      if (!window.Razorpay) {
+        setError('Razorpay payment SDK failed to load. Please refresh the page and try again.')
+        setLoading(false)
+        return
+      }
+
+      try {
+        const orderRes = await createRazorpayOrder(user.userId)
+        const { razorpayOrderId, amount, currency, keyId } = orderRes.data
+
+        const options = {
+          key: keyId,
+          amount,
+          currency,
+          name: 'VELMORA',
+          description: 'Velmora Order Payment',
+          order_id: razorpayOrderId,
+          prefill: {
+            name: formData.fullName,
+            email: formData.email,
+            contact: formData.phone
+          },
+          theme: {
+            color: '#111111'
+          },
+          modal: {
+            ondismiss: () => {
+              setLoading(false)
+            }
+          },
+          handler: async (rzpResponse) => {
+            try {
+              const verifyRes = await verifyRazorpayPayment(user.userId, {
+                razorpayOrderId: rzpResponse.razorpay_order_id,
+                razorpayPaymentId: rzpResponse.razorpay_payment_id,
+                razorpaySignature: rzpResponse.razorpay_signature,
+                shippingAddress: fullShippingAddress
+              })
+              if (verifyRes.data && (verifyRes.data.orderId || verifyRes.data.id)) {
+                const createdId = verifyRes.data.orderId || verifyRes.data.id
+                const serverTotal = Number(verifyRes.data.totalAmount || 0)
+                setConfirmedTotal(serverTotal > 0 ? serverTotal : cartTotal)
+                setOrderId(createdId)
+                setOrderComplete(true)
+                await fetchCart()
+              } else {
+                throw new Error('Order confirmation not received after payment verification.')
+              }
+            } catch (verifyErr) {
+              console.error('Razorpay verification error:', verifyErr)
+              const msg = verifyErr.response?.data?.message || verifyErr.response?.data?.error || verifyErr.message || 'Payment verification failed.'
+              setError(msg)
+            } finally {
+              setLoading(false)
+            }
+          }
+        }
+
+        const rzp = new window.Razorpay(options)
+        rzp.on('payment.failed', (failResp) => {
+          setError(failResp.error?.description || 'Payment failed. Please try again.')
+          setLoading(false)
+        })
+        rzp.open()
+      } catch (err) {
+        console.error('Razorpay order creation error:', err)
+        const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message || 'Unable to initialize Razorpay checkout.'
+        setError(errorMsg)
+        setLoading(false)
+      }
+      return
     }
 
+    // Cash on Delivery (COD)
     const orderPayload = {
       shippingAddress: fullShippingAddress,
-      paymentMethod: paymentDetail
+      paymentMethod: 'Cash on Delivery (COD)'
     }
 
     try {
@@ -489,37 +472,13 @@ function CheckoutPage() {
             <div className="payment-method-selector-tabs">
               <button
                 type="button"
-                className={`pm-tab-btn ${formData.paymentMethod === 'UPI' ? 'active' : ''}`}
-                onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'UPI' }))}
-              >
-                <FiSmartphone className="tab-icon" />
-                <div className="tab-text">
-                  <strong>UPI</strong>
-                  <span>PhonePe, GPay, Paytm</span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className={`pm-tab-btn ${formData.paymentMethod === 'CARD' ? 'active' : ''}`}
-                onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'CARD' }))}
+                className={`pm-tab-btn ${formData.paymentMethod === 'RAZORPAY' ? 'active' : ''}`}
+                onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'RAZORPAY' }))}
               >
                 <FiCreditCard className="tab-icon" />
                 <div className="tab-text">
-                  <strong>Cards</strong>
-                  <span>Debit & Credit Cards</span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className={`pm-tab-btn ${formData.paymentMethod === 'NETBANKING' ? 'active' : ''}`}
-                onClick={() => setFormData(prev => ({ ...prev, paymentMethod: 'NETBANKING' }))}
-              >
-                <FiGlobe className="tab-icon" />
-                <div className="tab-text">
-                  <strong>Net Banking</strong>
-                  <span>All Major Indian Banks</span>
+                  <strong>Pay Online (Razorpay)</strong>
+                  <span>UPI, Cards, NetBanking, Wallets</span>
                 </div>
               </button>
 
@@ -536,271 +495,19 @@ function CheckoutPage() {
               </button>
             </div>
 
-            {/* Sub-Panel: UPI Payment Interface */}
-            {formData.paymentMethod === 'UPI' && (
+            {/* Sub-Panel: Razorpay Online Payment Notice */}
+            {formData.paymentMethod === 'RAZORPAY' && (
               <div className="payment-subpanel card">
-                <h4 className="subpanel-title">Choose your preferred UPI Application:</h4>
-                <div className="upi-app-options">
-                  <label className={`upi-app-card ${upiMethod === 'PhonePe' ? 'selected' : ''}`}>
-                    <input 
-                      type="radio" 
-                      name="upiApp" 
-                      checked={upiMethod === 'PhonePe'} 
-                      onChange={() => setUpiMethod('PhonePe')} 
-                    />
-                    <div className="upi-app-content">
-                      <span className="app-logo-pill phonepe-pill">PhonePe</span>
-                      <span className="app-subtext">Instant App Verification</span>
-                    </div>
-                  </label>
-
-                  <label className={`upi-app-card ${upiMethod === 'GPay' ? 'selected' : ''}`}>
-                    <input 
-                      type="radio" 
-                      name="upiApp" 
-                      checked={upiMethod === 'GPay'} 
-                      onChange={() => setUpiMethod('GPay')} 
-                    />
-                    <div className="upi-app-content">
-                      <span className="app-logo-pill gpay-pill">Google Pay</span>
-                      <span className="app-subtext">Fast UPI Auto-approval</span>
-                    </div>
-                  </label>
-
-                  <label className={`upi-app-card ${upiMethod === 'Paytm' ? 'selected' : ''}`}>
-                    <input 
-                      type="radio" 
-                      name="upiApp" 
-                      checked={upiMethod === 'Paytm'} 
-                      onChange={() => setUpiMethod('Paytm')} 
-                    />
-                    <div className="upi-app-content">
-                      <span className="app-logo-pill paytm-pill">Paytm</span>
-                      <span className="app-subtext">Paytm Wallet & UPI</span>
-                    </div>
-                  </label>
-
-                  <label className={`upi-app-card ${upiMethod === 'OtherUPI' ? 'selected' : ''}`}>
-                    <input 
-                      type="radio" 
-                      name="upiApp" 
-                      checked={upiMethod === 'OtherUPI'} 
-                      onChange={() => setUpiMethod('OtherUPI')} 
-                    />
-                    <div className="upi-app-content">
-                      <span className="app-logo-pill bhim-pill">Any UPI ID</span>
-                      <span className="app-subtext">BHIM, Cred, Amazon Pay</span>
-                    </div>
-                  </label>
-
-                  <label className={`upi-app-card ${upiMethod === 'QR' ? 'selected' : ''}`}>
-                    <input 
-                      type="radio" 
-                      name="upiApp" 
-                      checked={upiMethod === 'QR'} 
-                      onChange={() => setUpiMethod('QR')} 
-                    />
-                    <div className="upi-app-content">
-                      <span className="app-logo-pill qr-pill">Scan QR Code</span>
-                      <span className="app-subtext">Scan using any camera</span>
-                    </div>
-                  </label>
-                </div>
-
-                {/* UPI Input / Details */}
-                {upiMethod === 'OtherUPI' ? (
-                  <div className="upi-id-box">
-                    <label className="form-label">Enter Virtual Payment Address (VPA / UPI ID)</label>
-                    <div className="upi-input-group">
-                      <input 
-                        type="text" 
-                        placeholder="e.g. yourname@okhdfcbank or 9876543210@paytm" 
-                        value={upiId}
-                        onChange={(e) => { setUpiId(e.target.value); setUpiVerified(false); }}
-                        className="form-input"
-                      />
-                      <button 
-                        type="button" 
-                        className={`upi-verify-btn ${upiVerified ? 'verified' : ''}`}
-                        onClick={() => {
-                          if (upiId.includes('@')) {
-                            setUpiVerified(true)
-                          } else {
-                            alert('Please enter a valid UPI format with @ symbol.')
-                          }
-                        }}
-                      >
-                        {upiVerified ? '✓ Verified' : 'Verify ID'}
-                      </button>
-                    </div>
-                    {upiVerified && <p className="verified-success-msg">✓ Account name verified: {formData.fullName}</p>}
+                <div className="cod-info-box">
+                  <div className="cod-icon-circle">
+                    <FiShield />
                   </div>
-                ) : upiMethod === 'QR' ? (
-                  <div className="upi-qr-display-card">
-                    <div className="qr-box-mock">
-                      <div className="qr-code-graphic">
-                        <div className="qr-corner top-left"></div>
-                        <div className="qr-corner top-right"></div>
-                        <div className="qr-corner bottom-left"></div>
-                        <div className="qr-center-text">VELMORA UPI</div>
-                      </div>
-                      <div className="qr-info">
-                        <strong>Scan with PhonePe, Paytm, or GPay</strong>
-                        <p>Amount: <span>₹{cartTotal.toLocaleString('en-IN')}</span></p>
-                        <span className="qr-timer">Valid for 04:59 mins</span>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="upi-app-ready-notice">
+                  <div>
+                    <h4>Secure Razorpay Checkout</h4>
                     <p>
-                      Click <strong>"Pay via {upiMethod}"</strong> below. A secure payment approval notification will be requested from your {upiMethod} account.
+                      Click <strong>"Pay ₹{cartTotal.toLocaleString('en-IN')} with Razorpay"</strong> to open Razorpay’s encrypted payment window supporting UPI (GPay, PhonePe, Paytm), Debit/Credit Cards, and NetBanking.
                     </p>
                   </div>
-                )}
-              </div>
-            )}
-
-            {/* Sub-Panel: Credit / Debit Card Interface */}
-            {formData.paymentMethod === 'CARD' && (
-              <div className="payment-subpanel card">
-                <div className="card-type-toggle-row">
-                  <h4 className="subpanel-title">Enter Card Credentials:</h4>
-                  <div className="card-type-pills">
-                    <button
-                      type="button"
-                      className={`card-sub-pill ${cardType === 'DEBIT' ? 'active' : ''}`}
-                      onClick={() => setCardType('DEBIT')}
-                    >
-                      Debit Card
-                    </button>
-                    <button
-                      type="button"
-                      className={`card-sub-pill ${cardType === 'CREDIT' ? 'active' : ''}`}
-                      onClick={() => setCardType('CREDIT')}
-                    >
-                      Credit Card
-                    </button>
-                  </div>
-                </div>
-
-                <div className="card-input-grid">
-                  <div className="form-group full-col">
-                    <label className="form-label">16-Digit {cardType === 'DEBIT' ? 'Debit' : 'Credit'} Card Number *</label>
-                    <div className="card-number-wrapper">
-                      <input 
-                        type="text" 
-                        placeholder="4532 8920 1234 5678"
-                        maxLength="19"
-                        value={cardNumber}
-                        onChange={handleCardNumberChange}
-                        className="form-input card-num-input"
-                      />
-                      <div className="card-brand-badges">
-                        <span className="brand-chip visa">VISA</span>
-                        <span className="brand-chip mc">MC</span>
-                        <span className="brand-chip rupay">RuPay</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="form-group full-col">
-                    <label className="form-label">Name on Card *</label>
-                    <input 
-                      type="text" 
-                      placeholder="e.g. Anandha Kumar"
-                      value={cardHolder}
-                      onChange={(e) => setCardHolder(e.target.value)}
-                      className="form-input"
-                    />
-                  </div>
-
-                  <div className="form-grid-2 full-col">
-                    <div className="form-group">
-                      <label className="form-label">Expiry Date *</label>
-                      <input 
-                        type="text" 
-                        placeholder="MM / YY"
-                        maxLength="5"
-                        value={cardExpiry}
-                        onChange={handleExpiryChange}
-                        className="form-input"
-                      />
-                    </div>
-
-                    <div className="form-group">
-                      <label className="form-label">CVV / Security Code *</label>
-                      <input 
-                        type="password" 
-                        placeholder="•••"
-                        maxLength="4"
-                        value={cardCvv}
-                        onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, ''))}
-                        className="form-input"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rbi-secure-note">
-                  <FiLock /> Encrypted via PCI-DSS Compliant 256-Bit TLS protocol.
-                </div>
-              </div>
-            )}
-
-            {/* Sub-Panel: Net Banking Interface */}
-            {formData.paymentMethod === 'NETBANKING' && (
-              <div className="payment-subpanel card">
-                <h4 className="subpanel-title">Select your Net Banking Institution:</h4>
-                <div className="banks-grid">
-                  {POPULAR_BANKS.map(bank => (
-                    <label 
-                      key={bank.id} 
-                      className={`bank-tile-card ${selectedBank === bank.id ? 'selected' : ''}`}
-                    >
-                      <input 
-                        type="radio" 
-                        name="bankSelection" 
-                        checked={selectedBank === bank.id} 
-                        onChange={() => setSelectedBank(bank.id)} 
-                      />
-                      <div className="bank-logo-badge">{bank.logoText}</div>
-                      <span className="bank-name-label">{bank.name}</span>
-                    </label>
-                  ))}
-                </div>
-
-                <div className="other-banks-row">
-                  <label className="form-label">Or Select from 50+ Other Indian Banks:</label>
-                  <select 
-                    value={selectedBank} 
-                    onChange={(e) => setSelectedBank(e.target.value)}
-                    className="form-input"
-                  >
-                    <option value="HDFC">HDFC Bank</option>
-                    <option value="ICICI">ICICI Bank</option>
-                    <option value="SBI">State Bank of India</option>
-                    <option value="AXIS">Axis Bank</option>
-                    <option value="KOTAK">Kotak Mahindra Bank</option>
-                    <option value="PNB">Punjab National Bank</option>
-                    <option value="BOB">Bank of Baroda</option>
-                    <option value="CANARA">Canara Bank</option>
-                    <option value="UNION">Union Bank of India</option>
-                    <option value="INDUSIND">IndusInd Bank</option>
-                    <option value="YES">Yes Bank</option>
-                  </select>
-                </div>
-
-                <div className="bank-user-id-row">
-                  <label className="form-label">Customer ID / Net Banking Username (Optional)</label>
-                  <input 
-                    type="text" 
-                    placeholder="Enter Customer ID for express single-click login" 
-                    value={bankUserId}
-                    onChange={(e) => setBankUserId(e.target.value)}
-                    className="form-input"
-                  />
-                  <span className="subtext-note">You will be routed to {selectedBank}'s verified net banking portal to authenticate.</span>
                 </div>
               </div>
             )}
@@ -880,12 +587,8 @@ function CheckoutPage() {
           >
             {loading ? (
               "Processing Order..."
-            ) : formData.paymentMethod === 'UPI' ? (
-              `Pay ₹${cartTotal.toLocaleString('en-IN')} via ${upiMethod}`
-            ) : formData.paymentMethod === 'CARD' ? (
-              `Pay ₹${cartTotal.toLocaleString('en-IN')} via ${cardType === 'DEBIT' ? 'Debit' : 'Credit'} Card`
-            ) : formData.paymentMethod === 'NETBANKING' ? (
-              `Pay ₹${cartTotal.toLocaleString('en-IN')} via ${selectedBank}`
+            ) : formData.paymentMethod === 'RAZORPAY' ? (
+              `Pay ₹${cartTotal.toLocaleString('en-IN')} with Razorpay`
             ) : (
               "Confirm Cash on Delivery Order"
             )} <FiLock />
