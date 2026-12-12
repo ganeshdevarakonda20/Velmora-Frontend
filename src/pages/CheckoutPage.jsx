@@ -463,9 +463,6 @@ function CheckoutPage() {
           <div className="checkout-section-card card">
             <div className="section-title-row">
               <h3 className="section-title">2. Select Payment Mode</h3>
-              <span className="secure-badge-pill">
-                <FiLock /> 256-Bit SSL Secured
-              </span>
             </div>
 
             {/* Payment Mode Selector Tabs */}

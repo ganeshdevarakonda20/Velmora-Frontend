@@ -1,100 +1,205 @@
 /* ========================================================
-   AJIO MODERN PRODUCTS PAGE STYLES
+   AJIO-STYLE COMPACT PRODUCTS PAGE STYLES
    ======================================================== */
 
 .ajio-products-page {
-  padding-top: 1.5rem;
-  padding-bottom: 5rem;
-}
-
-.products-nav-back-row {
-  margin-bottom: 1.5rem;
-  display: flex;
-  align-items: center;
+  padding-top: 1.25rem;
+  padding-bottom: 4rem;
 }
 
 .catalog-top-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.5rem;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.65rem;
   border-bottom: 1.5px solid var(--border-light);
-  padding-bottom: 1rem;
 }
 
 .catalog-title {
   font-family: var(--font-brand);
-  font-size: 1.75rem;
+  font-size: 1.45rem;
   font-weight: 900;
   color: var(--text-dark);
-  letter-spacing: -0.5px;
+  letter-spacing: -0.4px;
   margin: 0;
 }
 
 .catalog-count-pill {
   font-family: var(--font-brand);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   background-color: var(--bg-secondary);
   color: var(--text-muted);
-  padding: 0.35rem 0.85rem;
+  padding: 0.3rem 0.75rem;
   border-radius: var(--radius-full);
   border: 1px solid var(--border-light);
+  white-space: nowrap;
 }
 
-.catalog-main-layout {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  gap: 2rem;
-  align-items: start;
+/* --- Compact Toolbar (Filter Dropdown + Sort) --- */
+.ajio-toolbar-wrap {
+  position: relative;
+  margin-bottom: 1.25rem;
 }
 
-/* --- Filter Sidebar (Sticky Static Panel) --- */
-.modern-filter-sidebar {
-  position: sticky;
-  top: 145px;
-  max-height: calc(100vh - 165px);
-  overflow-y: auto;
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.45rem;
-  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
-  border: 1.5px solid #E2E8F0;
-  border-top: 4px solid #2563EB;
-  border-radius: 14px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
-  scrollbar-width: thin;
-  scrollbar-color: #CBD5E1 transparent;
-}
-
-.modern-filter-sidebar::-webkit-scrollbar {
-  width: 5px;
-}
-
-.modern-filter-sidebar::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 9999px;
-}
-
-.filter-header-bar {
+.ajio-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1.5px solid #E2E8F0;
-  padding-bottom: 0.85rem;
+  gap: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
-.filter-header-bar h4 {
+.ajio-filter-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.48rem 0.9rem;
+  background: #F8FAFC;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 8px;
   font-family: var(--font-brand);
-  font-size: 0.95rem;
+  font-size: 0.84rem;
   font-weight: 800;
-  letter-spacing: 1px;
   color: #0F172A;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.ajio-filter-trigger:hover,
+.ajio-filter-trigger.open {
+  background: #EFF6FF;
+  border-color: #2563EB;
+  color: #1D4ED8;
+}
+
+.ajio-filter-trigger.has-active {
+  border-color: #2563EB;
+}
+
+.dots-icon {
+  font-size: 0.95rem;
+  opacity: 0.8;
+}
+
+.filter-badge-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: #2563EB;
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.chevron-icon {
+  transition: transform 0.2s ease;
+}
+
+.chevron-icon.rotated {
+  transform: rotate(180deg);
+}
+
+.ajio-sort-wrap {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0;
+  gap: 0.45rem;
+}
+
+.ajio-sort-wrap label {
+  font-family: var(--font-brand);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.ajio-sort-select {
+  font-family: var(--font-sans);
+  font-size: 0.83rem;
+  font-weight: 600;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  border: 1.5px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: var(--text-dark);
+  outline: none;
+  cursor: pointer;
+}
+
+/* --- Active Chips Strip --- */
+.active-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+  background: #EFF6FF;
+  border: 1px solid #93C5FD;
+  color: #1D4ED8;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clear-chips-link {
+  background: none;
+  border: none;
+  color: var(--color-discount);
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0.2rem 0.4rem;
+}
+
+/* --- Dropdown Filter Panel --- */
+.ajio-filter-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  padding: 1.15rem;
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  border-top: 3px solid #2563EB;
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
+.dropdown-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.9rem;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.dropdown-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .clear-all-btn {
@@ -102,23 +207,40 @@
   border: none;
   color: var(--color-discount);
   font-family: var(--font-brand);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   cursor: pointer;
 }
 
+.done-filter-btn {
+  padding: 0.35rem 0.85rem;
+  background: #0F172A;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dropdown-sections-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.15rem;
+}
+
 .filter-box {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.55rem;
 }
 
 .filter-box-title {
   font-family: var(--font-brand);
   font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 1px;
+  letter-spacing: 0.9px;
   color: var(--text-muted);
 }
 
@@ -129,7 +251,6 @@
 }
 
 .price-val-tag {
-  font-family: var(--font-sans);
   font-size: 0.85rem;
   font-weight: 800;
   color: var(--color-primary);
@@ -143,29 +264,27 @@
 
 .filter-pill-opt {
   font-family: var(--font-brand);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 700;
-  padding: 0.4rem 0.8rem;
+  padding: 0.36rem 0.72rem;
   background-color: #FFFFFF;
   border: 1.5px solid #E2E8F0;
   border-radius: 9999px;
   color: #334155;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.16s ease;
 }
 
 .filter-pill-opt:hover {
   background-color: #EFF6FF;
   border-color: #93C5FD;
   color: #1D4ED8;
-  transform: translateY(-1px);
 }
 
 .filter-pill-opt.active {
   background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
   border-color: #2563EB;
   color: #FFFFFF;
-  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.28);
 }
 
 .modern-range-slider {
@@ -181,51 +300,7 @@
   color: var(--text-light);
 }
 
-/* --- Stream & Grid --- */
-.catalog-products-stream {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.sort-action-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.85rem 1.25rem;
-}
-
-.stream-summary-text {
-  font-size: 0.88rem;
-  color: var(--text-muted);
-}
-
-.sort-by-wrap {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.sort-by-wrap label {
-  font-family: var(--font-brand);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  color: var(--text-muted);
-}
-
-.modern-sort-select {
-  font-family: var(--font-sans);
-  font-size: 0.85rem;
-  font-weight: 600;
-  padding: 0.45rem 1rem;
-  border-radius: var(--radius-xs);
-  border: 1.5px solid var(--border-light);
-  background-color: #FFFFFF;
-  color: var(--text-dark);
-  outline: none;
-}
-
+/* --- Products Grid --- */
 .products-grid-feed {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -233,36 +308,50 @@
 }
 
 .catalog-empty {
-  padding: 4rem 1.5rem;
+  padding: 3.5rem 1.5rem;
   text-align: center;
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1100px) {
   .products-grid-feed {
     grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
   }
 }
 
-@media (max-width: 900px) {
-  .catalog-main-layout {
+@media (max-width: 768px) {
+  .ajio-products-page {
+    padding-top: 0.85rem;
+  }
+  .catalog-title {
+    font-size: 1.15rem;
+  }
+  .dropdown-sections-grid {
     grid-template-columns: 1fr;
   }
-  .modern-filter-sidebar {
-    position: static;
-    max-height: none;
-  }
   .products-grid-feed {
     grid-template-columns: repeat(2, 1fr);
+    gap: 0.7rem;
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 420px) {
+  .ajio-toolbar {
+    padding: 0.5rem 0.65rem;
+  }
+  .ajio-filter-trigger {
+    padding: 0.42rem 0.7rem;
+    font-size: 0.8rem;
+  }
+  .ajio-sort-wrap label {
+    display: none;
+  }
+  .ajio-sort-select {
+    font-size: 0.78rem;
+    padding: 0.4rem 0.55rem;
+  }
   .products-grid-feed {
     grid-template-columns: repeat(2, 1fr);
-    gap: 0.75rem;
-  }
-  /* Make filter sidebar collapsible on mobile — compact appearance */
-  .modern-filter-sidebar {
-    padding: 1rem;
+    gap: 0.55rem;
   }
 }
